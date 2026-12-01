@@ -1,5 +1,7 @@
 """Entry pages: forms, edit page, list and search, the live preview, report messages."""
 
+import re
+
 import pytest
 
 from taxhelper import db
@@ -153,3 +155,83 @@ def test_a_year_is_read_once_until_the_data_changes(client):
         assert [e.irpf_mode for e in repo.year_entries(2026)][-1] == "none" and len(reads) == 3  # and so is a category change
     finally:
         con.close()
+
+
+# ---------------------------------------------------------------- sortable columns
+
+def sortable_entries(client):
+    """Three expenses and an income whose columns order differently: date, name, category, amounts."""
+    rows = [("2026-03-05", "Beta Ltd", "300", "software"), ("2026-01-10", "alpha SL", "100", "professional"),
+            ("2026-02-20", "Gamma Inc", "200", "office")]
+    for day, who, base, category in rows:
+        client.post("/entries/new/expense", data=expense_form(date=day, counterparty=who, base=base,
+                                                              category_id=str(category_id(category))))
+    client.post("/entries/new/income", data={"date": "2026-02-01", "counterparty": "Delta Client", "regime": "non_eu",
+                                             "base": "1000", "vat_rate": "0", "currency": "EUR", "withholding_rate": "0"})
+
+
+def order(client, query):
+    page = text(client.get("/entries?year=2026" + query))
+    names = ["Beta Ltd", "alpha SL", "Gamma Inc", "Delta Client"]
+    return [n for _, n in sorted((page.index(n), n) for n in names)]
+
+
+def test_the_list_is_newest_first_until_a_column_is_chosen(client):
+    sortable_entries(client)
+    assert order(client, "") == ["Beta Ltd", "Gamma Inc", "Delta Client", "alpha SL"]
+    assert order(client, "&sort=date&dir=desc") == order(client, "")
+
+
+@pytest.mark.parametrize("query, expected", [
+    ("&sort=date&dir=asc", ["alpha SL", "Delta Client", "Gamma Inc", "Beta Ltd"]),
+    ("&sort=party&dir=asc", ["alpha SL", "Beta Ltd", "Delta Client", "Gamma Inc"]),   # case-insensitive
+    ("&sort=party&dir=desc", ["Gamma Inc", "Delta Client", "Beta Ltd", "alpha SL"]),
+    ("&sort=base&dir=asc", ["alpha SL", "Gamma Inc", "Beta Ltd", "Delta Client"]),
+    ("&sort=base&dir=desc", ["Delta Client", "Beta Ltd", "Gamma Inc", "alpha SL"]),
+])
+def test_sorting_by_a_column(client, query, expected):
+    sortable_entries(client)
+    assert order(client, query) == expected
+
+
+def test_sorting_by_category_and_deductions(client):
+    sortable_entries(client)
+    by_category = order(client, "&sort=cat&dir=asc")
+    assert by_category.index("Gamma Inc") < by_category.index("alpha SL") < by_category.index("Beta Ltd")  # office, professional, software
+    by_deduction = order(client, "&sort=irpf&dir=desc")
+    assert by_deduction.index("Beta Ltd") < by_deduction.index("Gamma Inc") < by_deduction.index("alpha SL")
+    assert by_deduction[-1] == "Delta Client"  # an income has no deduction
+
+
+def test_equal_values_stay_newest_first(client):
+    for day in ("2026-01-10", "2026-03-10", "2026-02-10"):
+        client.post("/entries/new/expense", data=expense_form(date=day, counterparty=f"Same {day}", base="50"))
+    page = text(client.get("/entries?year=2026&sort=base&dir=asc"))
+    assert page.index("Same 2026-03-10") < page.index("Same 2026-02-10") < page.index("Same 2026-01-10")
+
+
+@pytest.mark.parametrize("query", ["&sort=nonsense", "&sort=base&dir=sideways", "&dir=asc", "&sort=__class__"])
+def test_unknown_sort_values_fall_back_to_the_default_order(client, query):
+    sortable_entries(client)
+    assert order(client, query) == order(client, "")
+
+
+def test_headers_link_to_sorting_and_keep_the_filters(client):
+    sortable_entries(client)
+    page = text(client.get("/entries?year=2026&kind=expense&q=1&text=a&sort=base&dir=asc"))
+    header = page[page.index("<table>"):page.index("</tr>", page.index("<table>"))]
+    assert 'aria-sort="ascending"' in header and "▲" in header
+    assert header.count('aria-sort="none"') == 7  # the other columns
+    base_link = re.search(r'<a class="sort"[^>]*href="([^"]+)"[^>]*>Amount without IVA', header)
+    assert base_link and "dir=desc" in base_link.group(1)  # a second click reverses the active column
+    party_link = re.search(r'<a class="sort"[^>]*href="([^"]+)"[^>]*>Counterparty', header)
+    assert party_link and "sort=party" in party_link.group(1) and "dir=asc" in party_link.group(1)
+    for link in re.findall(r'href="([^"]+)"', header):
+        assert "kind=expense" in link and "q=1" in link and "text=a" in link and "year=2026" in link
+
+
+def test_totals_do_not_depend_on_the_sort(client):
+    sortable_entries(client)
+    plain = text(client.get("/entries?year=2026"))
+    sorted_page = text(client.get("/entries?year=2026&sort=base&dir=desc"))
+    assert plain[plain.index('class="total"'):] == sorted_page[sorted_page.index('class="total"'):]

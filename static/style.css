@@ -51,6 +51,8 @@ h2 { font-size: 1.1rem; margin: 1.5rem 0 .5rem; }
 table { width: 100%; border-collapse: collapse; background: var(--card); }
 th, td { padding: .45rem .6rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 th { color: var(--muted); font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .02em; }
+th a.sort { color: inherit; text-decoration: none; }
+th a.sort:hover { color: var(--text); }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 tr.total td { font-weight: 700; border-top: 2px solid var(--line); }
 .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }

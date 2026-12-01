@@ -26,11 +26,18 @@
   <a class="btn primary" href="{{ url_for('entries.new', kind='income', year=year) }}">{{ t('entries.add_income') }}</a>
 </div>
 
+{# a column header that sorts the list by that column; the other filters stay in the link #}
+{% macro sort_th(key, label, css='') %}
+<th class="{{ css }}" aria-sort="{{ ('ascending' if sort_dir == 'asc' else 'descending') if sort == key else 'none' }}">
+  <a class="sort" title="{{ t('entries.sort_title') }}" href="{{ url_for('entries.index', year=year, q=quarter, kind=kind, text=text or None, sort=key,
+      dir=('desc' if sort_dir == 'asc' else 'asc') if sort == key else 'asc') }}">{{ label }}{% if sort == key %} <span aria-hidden="true">{{ '▲' if sort_dir == 'asc' else '▼' }}</span>{% endif %}</a>
+</th>
+{% endmacro %}
 <div class="tablewrap">
 <table>
-  <tr><th>{{ t('entries.col_date') }}</th><th>{{ t('entries.col_party') }}</th><th>{{ t('entries.col_cat') }}</th>
-    <th class="num">{{ t('entries.col_base') }}</th><th class="num">IVA</th><th class="num">{{ t('entries.col_wh') }}</th>
-    <th class="num">{{ t('entries.col_vat_ded') }}</th><th class="num">{{ t('entries.col_irpf') }}</th><th></th></tr>
+  <tr>{{ sort_th('date', t('entries.col_date')) }}{{ sort_th('party', t('entries.col_party')) }}{{ sort_th('cat', t('entries.col_cat')) }}
+    {{ sort_th('base', t('entries.col_base'), 'num') }}{{ sort_th('vat', 'IVA', 'num') }}{{ sort_th('wh', t('entries.col_wh'), 'num') }}
+    {{ sort_th('vat_ded', t('entries.col_vat_ded'), 'num') }}{{ sort_th('irpf', t('entries.col_irpf'), 'num') }}<th></th></tr>
   {% for x in rows %}{% set r = x.r %}
   <tr>
     <td>{{ r.date|dmy }}<div class="small muted">{{ ((x.e.date.month - 1) // 3 + 1) }}T</div></td>

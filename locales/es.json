@@ -119,6 +119,7 @@
   "entries.document": "Documento",
   "entries.clone_title": "Copia con la fecha de hoy",
   "entries.empty": "Aún no hay operaciones. Añada su primer gasto o ingreso.",
+  "entries.sort_title": "Ordenar por esta columna",
   "entries.total_row": "Total (selección)",
   "entries.totals": "Ingresos {income} · Gastos facturados {expense}",
 

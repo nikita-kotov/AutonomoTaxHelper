@@ -56,20 +56,42 @@ def ledger_rows(year, quarter=None, kind=None, text=None):
     return rows
 
 
+SORT_KEYS = {  # the sortable columns of the list: the value a row is ordered by
+    "date": lambda x: x["r"]["date"],
+    "party": lambda x: (x["r"]["counterparty"] or "").casefold(),
+    "cat": lambda x: x["cat"].casefold(),
+    "base": lambda x: x["r"]["base_cents"],
+    "vat": lambda x: x["r"]["vat_cents"],
+    "wh": lambda x: x["r"]["withholding_cents"],
+    "vat_ded": lambda x: x["vat_ded"],
+    "irpf": lambda x: x["irpf_ded"],
+}
+DEFAULT_SORT = ("date", "desc")  # newest first
+
+
+def sort_rows(rows, key, direction):
+    """The list rows ordered by one column; rows with equal values stay newest first. Unknown values fall back to
+    the default order."""
+    if key not in SORT_KEYS or direction not in ("asc", "desc"):
+        key, direction = DEFAULT_SORT
+    return sorted(rows, key=SORT_KEYS[key], reverse=direction == "desc"), key, direction
+
+
 @bp.get("/entries")
 def index():
     year = current_year()
     quarter = quarter_arg(request.args, default=None)
     kind = request.args.get("kind") or None
     text = (request.args.get("text") or "").strip() or None
-    rows = ledger_rows(year, quarter, kind, text)
+    rows, sort, sort_dir = sort_rows(ledger_rows(year, quarter, kind, text), request.args.get("sort"), request.args.get("dir"))
     totals = {
         "income": sum(x["r"]["base_cents"] for x in rows if x["r"]["kind"] == Kind.INCOME),
         "expense": sum(x["r"]["base_cents"] for x in rows if x["r"]["kind"] == Kind.EXPENSE),
         "irpf_ded": sum(x["irpf_ded"] for x in rows),
         "vat_ded": sum(x["vat_ded"] for x in rows),
     }
-    return render_template("entries.html", rows=rows, totals=totals, quarter=quarter, kind=kind, text=text or "")
+    return render_template("entries.html", rows=rows, totals=totals, quarter=quarter, kind=kind, text=text or "",
+                           sort=sort, sort_dir=sort_dir)
 
 
 @bp.get("/export/entries.csv")

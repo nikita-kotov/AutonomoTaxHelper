@@ -119,6 +119,7 @@
   "entries.document": "Document",
   "entries.clone_title": "Copy dated today",
   "entries.empty": "No entries yet. Add your first expense or income.",
+  "entries.sort_title": "Sort by this column",
   "entries.total_row": "Total (selection)",
   "entries.totals": "Income {income} · Invoiced expenses {expense}",
 

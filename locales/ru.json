@@ -119,6 +119,7 @@
   "entries.document": "Документ",
   "entries.clone_title": "Копия с сегодняшней датой",
   "entries.empty": "Операций нет. Добавьте первый расход или доход.",
+  "entries.sort_title": "Сортировать по этой колонке",
   "entries.total_row": "Итого (в выборке)",
   "entries.totals": "Доходы {income} · Расходы по счетам {expense}",
 
